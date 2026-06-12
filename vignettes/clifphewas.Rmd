@@ -1,0 +1,135 @@
+---
+title: "Getting started with clifphewas"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with clifphewas}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+library(clifphewas)
+```
+
+## What clifphewas does
+
+`clifphewas` runs a Phenome-Wide Association Study (PheWAS) on data formatted to
+the [CLIF](https://clif-icu.com) specification. A PheWAS takes one **predictor**
+and tests its association against many **phenotypes** at once. Here the
+phenotypes are [phecodes](https://github.com/PheWAS/phecodeX) derived from
+ICD-10-CM diagnoses, and the predictor is any per-unit variable you choose — a
+CLIF schema variable (e.g. peak lactate) or a custom project variable.
+
+The package is built for the CLIF **federated** model: individual-level data
+never leaves a site. Each site runs the analysis locally and shares only a
+suppressed table of aggregate statistics, which a central analyst pools by
+meta-analysis.
+
+## The data flow
+
+The verbs chain in one direction, tibble in / tibble out:
+
+```
+read_clif_tables() ->            # open CLIF parquet/csv
+  collect_diagnoses() ->         # tidy long diagnosis table (dx_long)
+  map_phecodes() ->              # ICD-10-CM -> phecode (with rollup)
+  build_phenotypes() ->          # case / control / exclude matrix
+build_cohort() + add_predictor() # analysis units + predictor + covariates
+  -> run_phewas() ->             # one logistic model per phecode
+  correct_pvalues() ->           # Bonferroni / FDR
+  plot_manhattan() / summarise_for_sharing()
+```
+
+## Phecodes and the dot
+
+CLIF stores ICD-10-CM codes dotted (`E11.9`); the bundled phecode map stores
+them dot-less (`E119`). `map_phecodes()` strips the dot before joining, so this
+mismatch — a classic silent PheWAS failure — is handled for you. The bundled
+reference data is the real phecodeX resource:
+
+```{r}
+phecode_map_default() |> head(3)
+phecode_info_default() |> dplyr::filter(phecode == "EM_202.2")
+```
+
+## A minimal mapping example
+
+You can exercise the mapping and phenotype steps on a tiny hand-built
+`dx_long` to see the contract (no CLIF database needed):
+
+```{r}
+dx <- tibble::tibble(
+  unit_id        = c("p1", "p1", "p2", "p2", "p3"),
+  diagnosis_code = c("E11.9", "E11.9", "I10", "E11.9", "J44.9"),
+  code_norm      = clifphewas:::strip_dot(c("E11.9", "E11.9", "I10", "E11.9", "J44.9")),
+  code_format    = "ICD10CM"
+)
+
+assignments <- map_phecodes(dx)
+build_phenotypes(assignments, min_code_count = 2) |>
+  dplyr::filter(phecode == "EM_202.2")
+```
+
+Patient `p1` (two diabetes codes) is a **case** for the diabetes phecode;
+patient `p2` (one diabetes code) is **excluded** under the rule of two; patient
+`p3` (no diabetes code) is an implicit control.
+
+## Running on a CLIF database
+
+With a real CLIF dataset, point a config at it and run the chain:
+
+```{r eval = FALSE}
+config <- phewas_config(list(
+  site_name = "my_site",
+  tables_path = "/path/to/clif_tables",
+  file_type = "parquet"
+))
+
+tables <- read_clif_tables(
+  config,
+  tables = c("patient", "hospitalization",
+             "patient_diagnosis", "hospital_diagnosis", "labs")
+)
+
+dx    <- collect_diagnoses(tables, unit = "patient")
+pheno <- build_phenotypes(map_phecodes(dx), min_code_count = 2)
+
+cohort <- build_cohort(tables, unit = "patient")
+peak_lactate <- predictor_from_clif(
+  tables, table = "labs", value = lab_value_numeric,
+  summarise = "max", filter = lab_category == "lactate",
+  name = "peak_lactate"
+)
+cohort <- add_predictor(cohort, peak_lactate)
+
+results <- run_phewas(
+  pheno, cohort, predictor = peak_lactate,
+  covariates = c("age", "sex_category")
+) |>
+  correct_pvalues()
+
+plot_manhattan(results)
+top_hits(results)
+```
+
+See `vignette("federated-site-pipeline")` for the federated workflow.
+
+## Custom predictors
+
+The predictor need not come from CLIF. Any tibble keyed by `unit_id` works:
+
+```{r eval = FALSE}
+my_exposure <- tibble::tibble(unit_id = c("p1", "p2"), exposed = c(TRUE, FALSE))
+cohort <- add_predictor(cohort, my_exposure)
+run_phewas(pheno, cohort, predictor = exposed, covariates = "age")
+```
+
+CLIF-derived and custom predictors share the same downstream contract.
+
+## Phecode v1.2
+
+phecodeX is bundled and is the default. To use phecode v1.2 instead, supply your
+own map, info, and rollup tables (of the same column schema) to
+`map_phecodes()`; v1.2 maps are distributed by phewascatalog.org.
+```

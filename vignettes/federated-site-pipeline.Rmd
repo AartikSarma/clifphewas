@@ -1,0 +1,92 @@
+---
+title: "The federated site pipeline"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{The federated site pipeline}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+library(clifphewas)
+```
+
+## The CLIF federated model
+
+CLIF sites do not share individual-level data. A PheWAS therefore runs in two
+stages:
+
+1. **At each site** — the analysis runs locally and emits a *suppressed
+   aggregate* of per-phecode statistics (effect size, standard error, counts)
+   plus a metadata sidecar. No patient rows leave the site.
+2. **At the center** — an analyst collects each site's aggregate and pools them
+   by meta-analysis.
+
+`clifphewas` ships a runnable pipeline that implements stage 1. Find it at the
+package's `pipeline/` directory:
+
+```{r eval = FALSE}
+system.file("pipeline", package = "clifphewas")
+```
+
+Copy that directory into your project, then:
+
+```sh
+cp config/config.example.json config/config.json
+# edit config/config.json for your site
+Rscript code/00_run_pipeline.R
+```
+
+## What a site shares
+
+`summarise_for_sharing()` reduces results to shareable columns and suppresses
+any phecode with fewer than `min_cell` cases or controls (default 10), and any
+non-converged model:
+
+```{r eval = FALSE}
+aggregate <- summarise_for_sharing(results, config = config, min_cell = 10)
+write_phewas_aggregate(
+  aggregate, dir = "output/my_site_output/final", config = config,
+  predictor = "peak_lactate", covariates = c("age", "sex_category")
+)
+```
+
+This writes `my_site_phewas_aggregate.parquet` and
+`my_site_phewas_metadata.json`. The aggregate contains **no** `unit_id` or any
+individual-level column — only summary statistics and counts.
+
+## Pooling at the center
+
+The central analyst gathers each site's aggregate file and pools them. Pooling
+operates on already-aggregate inputs, so it is privacy-preserving:
+
+```{r eval = FALSE}
+files <- c(
+  "site_A_phewas_aggregate.parquet",
+  "site_B_phewas_aggregate.parquet",
+  "site_C_phewas_aggregate.parquet"
+)
+aggregates <- read_phewas_aggregates(files)
+
+# Random-effects meta-analysis (inverse-variance) with heterogeneity.
+pooled <- pool_phewas(aggregates, method = "REML", min_sites = 2)
+
+pooled |>
+  dplyr::arrange(p_pooled) |>
+  dplyr::select(phecode, phecode_string, or_pooled, ci_lci, ci_uci,
+                p_pooled, k_sites, i2)
+```
+
+`pool_phewas()` returns the pooled effect (`beta_pooled`, `or_pooled`, CIs,
+`p_pooled`), the number of contributing sites (`k_sites`), total case/control
+counts, and heterogeneity (`i2`, `tau2`, `q_p`). Use `method = "FE"` for a
+fixed-effect pool when between-site heterogeneity is assumed negligible.
+
+## Why this is safe
+
+- The only files that leave a site are the aggregate + metadata.
+- Cell suppression prevents reporting small (re-identifiable) counts.
+- Meta-analysis combines summary statistics, never raw data — the same math as a
+  multi-site forest plot.
+```

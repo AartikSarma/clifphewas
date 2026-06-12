@@ -1,0 +1,14 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^data-raw$
+^\.git$
+^\.gitignore$
+^LICENSE\.md$
+^README\.Rmd$
+^_pkgdown\.yml$
+^pkgdown$
+^CLAUDE\.md$
+^\.claude$
+^renv$
+^renv\.lock$
+^\.github$

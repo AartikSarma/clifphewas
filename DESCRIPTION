@@ -1,0 +1,46 @@
+Package: clifphewas
+Title: Federated Phenome-Wide Association Studies on CLIF ICU Data
+Version: 0.1.0
+Authors@R:
+    person("Aartik", "Sarma", , "aartiksarma@gmail.com", role = c("aut", "cre"))
+Description: A tidy toolkit for running Phenome-Wide Association Studies
+    (PheWAS) on data formatted to the Common Longitudinal ICU data Format
+    (CLIF) specification. It maps ICD-10-CM diagnoses to phecodes, builds
+    case/control phenotype matrices, fits per-phecode association models
+    against an arbitrary predictor (a CLIF-schema variable or a custom
+    project-derived variable), and produces interpretable PheWAS outputs.
+    To support the CLIF federated analysis model, in which sites never
+    share individual-level data, it also generates suppressed aggregate
+    result files for central pooling and provides random-effects
+    meta-analysis to combine results across sites.
+License: Apache License (>= 2)
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
+Depends:
+    R (>= 4.1)
+Imports:
+    arrow,
+    broom,
+    cli,
+    dplyr,
+    ggplot2,
+    glue,
+    grDevices,
+    jsonlite,
+    metafor,
+    purrr,
+    rlang,
+    stats,
+    tibble
+Suggests:
+    here,
+    knitr,
+    rmarkdown,
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
+LazyData: true
+URL: https://github.com/AartikSarma/clifphewas
+BugReports: https://github.com/AartikSarma/clifphewas/issues
+VignetteBuilder: knitr

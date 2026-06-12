@@ -1,0 +1,15 @@
+{
+    "site_name": "synthetic",
+    "tables_path": "/Users/aartiksarma/Research/synthetic_clif/synth_clif_10k",
+    "file_type": "parquet",
+    "timezone": "US/Central",
+    "analysis": {
+        "unit": "patient",
+        "min_code_count": 2,
+        "min_cases": 10,
+        "min_controls": 10,
+        "min_cell": 10,
+        "predictor_name": "peak_lactate",
+        "covariates": ["age", "sex_category"]
+    }
+}
