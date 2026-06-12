@@ -38,3 +38,16 @@ test_that("predictor_from_clif 'any' yields a logical indicator", {
   expect_type(pred$had_lactate, "logical")
   expect_true(all(pred$had_lactate))
 })
+
+test_that("add_predictor warns when no units match the join key", {
+  cohort <- structure(
+    tibble::tibble(patient_id = as.character(1:10), age = 1:10),
+    class = c("phewas_cohort", "tbl_df", "tbl", "data.frame"), unit = "patient"
+  )
+  # ids that share the column name but no values -> 0 matches
+  mismatched <- tibble::tibble(patient_id = as.character(101:110), label = 1L)
+  expect_message(add_predictor(cohort, mismatched), "0/10")
+
+  matched <- tibble::tibble(patient_id = as.character(1:10), label = 1L)
+  expect_message(add_predictor(cohort, matched), "10/10")
+})

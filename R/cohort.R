@@ -177,10 +177,28 @@ add_predictor <- function(cohort, predictor_tbl, by = NULL) {
   require_columns(predictor_tbl, by)
   added <- setdiff(names(predictor_tbl), by)
   out <- dplyr::left_join(cohort, predictor_tbl, by = by)
+  report_match_rate(out, added, "Predictor", by)
   attr(out, "predictors") <- union(attr(cohort, "predictors"), added)
   attr(out, "unit") <- attr(cohort, "unit")
   class(out) <- class(cohort)
   out
+}
+
+# Report how many cohort units actually received a joined value, so a silent
+# key mismatch (0% matched) surfaces at the join rather than far downstream.
+report_match_rate <- function(joined, added, what, by) {
+  if (length(added) == 0) return(invisible())
+  has_value <- Reduce(`|`, lapply(added, function(col) !is.na(joined[[col]])))
+  matched <- sum(has_value)
+  n <- nrow(joined)
+  pct <- if (n > 0) round(100 * matched / n) else 0
+  if (matched == 0) {
+    cli::cli_alert_warning("{what} attached to 0/{n} units after joining on {.field {by}}.")
+    cli::cli_alert_info("The key matched by name but no values lined up - check the {.field {by}} types/values on both sides.")
+  } else {
+    cli::cli_alert_info("{what} attached to {matched}/{n} unit{?s} ({pct}%).")
+  }
+  invisible()
 }
 
 #' Attach additional covariates to a cohort
@@ -198,7 +216,9 @@ add_covariates <- function(cohort, covariate_tbl, by = NULL) {
   if (is.null(by)) by <- key_of(cohort)
   require_columns(cohort, by)
   require_columns(covariate_tbl, by)
+  added <- setdiff(names(covariate_tbl), by)
   out <- dplyr::left_join(cohort, covariate_tbl, by = by)
+  report_match_rate(out, added, "Covariates", by)
   attr(out, "unit") <- attr(cohort, "unit")
   class(out) <- class(cohort)
   out
