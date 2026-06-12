@@ -1,33 +1,30 @@
 # =============================================================================
-# Draft test script: run clifphewas against a REAL CLIF dataset
+# Example: run a PheWAS on a CLIF dataset with clifphewas
 # =============================================================================
-# A single, standalone script to smoke-test the package end to end on your
-# site's CLIF tables. It is deliberately chatty: each step prints diagnostics
-# so you can sanity-check the data as it flows through (on a real dataset the
-# diagnosis vocabulary is far richer than the synthetic test set, so you should
-# see thousands of phecodes, not dozens).
+# A single, standalone example that runs the package end to end on a site's
+# CLIF tables. It is deliberately chatty: each step prints diagnostics so you
+# can sanity-check the data as it flows through (on a real dataset the diagnosis
+# vocabulary is rich, so you should see many phecodes).
 #
 # Usage:
-#   1. Edit the CONFIG block below.
-#   2. Rscript scripts/test_real_clif.R
+#   1. Copy this file into your project.
+#   2. Edit the CONFIG block below for your site.
+#   3. Rscript phewas_example.R
 #
 # Nothing here writes anything that leaves your site except the files you
 # explicitly choose to in the OUTPUT section (a results CSV and a suppressed
 # aggregate). Review them before sharing.
-#
-# Tip: to verify the mechanics first, point TABLES_PATH at the synthetic
-# dataset (~/Research/synthetic_clif/synth_clif_10k) and run as-is.
 # =============================================================================
 
 # ---- CONFIG: edit these ------------------------------------------------------
 
-SITE_NAME   <- "UCSF"
-TABLES_PATH <- "~/Research/current_clif_db"   # directory of clif_*.{parquet,csv}
+SITE_NAME   <- "your_site"
+TABLES_PATH <- "/path/to/your/clif_tables"   # directory of clif_*.{parquet,csv}
 FILE_TYPE   <- "parquet"                       # "parquet" or "csv"
 
 # Analysis unit: "patient" (one row per patient, traditional PheWAS) or
 # "hospitalization" (one row per encounter).
-UNIT <- "hospitalization"
+UNIT <- "patient"
 
 # Case definition: minimum number of phecode-contributing diagnosis records.
 MIN_CODE_COUNT <- 2          # PheWAS "rule of two"
@@ -38,11 +35,11 @@ MIN_CONTROLS <- 20
 MIN_CELL     <- 20           # suppression threshold for the shareable aggregate
 
 # Covariates (columns produced by build_cohort(): age, sex_category,
-# race_category, ethnicity_category, deceased — or any you join on yourself).
+# race_category, ethnicity_category, deceased -- or any you join on yourself).
 COVARIATES <- c("age", "sex_category")
 
 # Where to write local outputs (stays at your site).
-OUTPUT_DIR <- file.path("output", paste0(SITE_NAME, "_test"))
+OUTPUT_DIR <- file.path("output", paste0(SITE_NAME, "_phewas"))
 
 # ---- PREDICTOR: a single table you supply -----------------------------------
 #
@@ -58,7 +55,7 @@ OUTPUT_DIR <- file.path("output", paste0(SITE_NAME, "_test"))
 # To derive a predictor from a CLIF table instead of a separate file, see
 # ?predictor_from_clif; save its output to a file and point PREDICTOR_PATH at it.
 
-PREDICTOR_PATH <- "~/Research/id_phenotype.parquet"   # .parquet or .csv
+PREDICTOR_PATH <- "/path/to/your/predictor_table.parquet"   # .parquet or .csv
 
 # =============================================================================
 # ---- From here down you should not need to edit -----------------------------
@@ -68,13 +65,12 @@ t0 <- Sys.time()
 
 if (!requireNamespace("clifphewas", quietly = TRUE)) {
   stop("Package 'clifphewas' is not installed. Install it first, e.g.\n",
-       "  R CMD INSTALL .    (from the package root)\n",
-       "or devtools::install().")
+       "  remotes::install_github('AartikSarma/clifphewas')")
 }
 library(clifphewas)
 suppressPackageStartupMessages(library(dplyr))
 
-cli::cli_h1("clifphewas test run: {SITE_NAME}")
+cli::cli_h1("clifphewas example: {SITE_NAME}")
 
 # --- 0. Config + table availability ------------------------------------------
 config <- phewas_config(list(
@@ -85,10 +81,7 @@ config <- phewas_config(list(
 print(config)
 
 ext <- FILE_TYPE
-needed <- c("patient", 
-"hospitalization", 
-#"patient_diagnosis", 
-"hospital_diagnosis")
+needed <- c("patient", "hospitalization", "patient_diagnosis", "hospital_diagnosis")
 
 missing_files <- needed[!file.exists(
   file.path(TABLES_PATH, paste0("clif_", needed, ".", ext))

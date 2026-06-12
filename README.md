@@ -72,11 +72,15 @@ aggregates <- read_phewas_aggregates(c("site_A_phewas_aggregate.parquet",
 pooled <- pool_phewas(aggregates, method = "REML")
 ```
 
-A ready-to-run site pipeline ships with the package:
+A single-file example and a ready-to-run multi-step site pipeline ship with the
+package:
 
 ```r
-system.file("pipeline", package = "clifphewas")  # copy this into your project
+system.file("examples/phewas_example.R", package = "clifphewas")  # end-to-end example
+system.file("pipeline", package = "clifphewas")                   # federated site pipeline
 ```
+
+Copy either into your project, edit the config block, and run.
 
 ## Design notes
 
