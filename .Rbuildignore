@@ -12,3 +12,5 @@
 ^renv$
 ^renv\.lock$
 ^\.github$
+^scripts$
+^output$
