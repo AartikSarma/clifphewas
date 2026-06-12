@@ -12,15 +12,17 @@
 #' @param sources Which diagnosis tables to use. Any of `"patient_diagnosis"`
 #'   and `"hospital_diagnosis"`.
 #' @param unit Analysis unit: `"patient"` (default) or `"hospitalization"`.
-#' @return A tibble (`dx_long`) with columns `unit_id`, `diagnosis_code`
-#'   (dotted, as stored in CLIF), `code_norm` (dot-less), `code_format`,
-#'   `dttm`, `source_type`, `primary`, `poa`.
+#' @return A tibble (`dx_long`) keyed by the CLIF identifier for `unit`
+#'   (`patient_id` or `hospitalization_id`), plus `diagnosis_code` (dotted, as
+#'   stored in CLIF), `code_norm` (dot-less), `code_format`, `dttm`,
+#'   `source_type`, `primary`, `poa`. The `unit` is also stored as an attribute.
 #' @export
 collect_diagnoses <- function(clif_tables,
                               sources = c("patient_diagnosis", "hospital_diagnosis"),
                               unit = c("patient", "hospitalization")) {
   unit <- rlang::arg_match(unit)
   sources <- rlang::arg_match(sources, multiple = TRUE)
+  key <- unit_key(unit)
 
   hosp_lookup <- NULL
   if (unit == "patient") {
@@ -40,7 +42,7 @@ collect_diagnoses <- function(clif_tables,
                           "diagnosis_code_format"), "patient_diagnosis")
     pd <- pd |>
       dplyr::transmute(
-        unit_id = if (unit == "patient") .data$patient_id else .data$hospitalization_id,
+        !!key := if (unit == "patient") .data$patient_id else .data$hospitalization_id,
         diagnosis_code = .data$diagnosis_code,
         code_format = canonical_code_format(.data$diagnosis_code_format),
         dttm = if ("start_dttm" %in% names(pd)) .data$start_dttm else as.POSIXct(NA),
@@ -60,7 +62,7 @@ collect_diagnoses <- function(clif_tables,
     }
     hd <- hd |>
       dplyr::transmute(
-        unit_id = if (unit == "patient") .data$patient_id else .data$hospitalization_id,
+        !!key := if (unit == "patient") .data$patient_id else .data$hospitalization_id,
         diagnosis_code = .data$diagnosis_code,
         code_format = canonical_code_format(.data$diagnosis_code_format),
         dttm = as.POSIXct(NA),
@@ -76,13 +78,13 @@ collect_diagnoses <- function(clif_tables,
   }
 
   dx <- dplyr::bind_rows(parts) |>
-    dplyr::filter(!is.na(.data$unit_id), !is.na(.data$diagnosis_code)) |>
+    dplyr::filter(!is.na(.data[[key]]), !is.na(.data$diagnosis_code)) |>
     dplyr::mutate(code_norm = strip_dot(.data$diagnosis_code), .after = "diagnosis_code")
 
   cli::cli_alert_success(
-    "Collected {nrow(dx)} diagnosis record{?s} for {dplyr::n_distinct(dx$unit_id)} {unit}{?s}."
+    "Collected {nrow(dx)} diagnosis record{?s} for {dplyr::n_distinct(dx[[key]])} {unit}{?s}."
   )
-  dx
+  structure(dx, unit = unit)
 }
 
 #' Validate a tidy diagnosis table
@@ -98,10 +100,11 @@ collect_diagnoses <- function(clif_tables,
 #' @return The input `dx_long`, invisibly.
 #' @export
 validate_diagnoses <- function(dx_long, expected_format = "ICD10CM") {
-  require_columns(dx_long, c("unit_id", "diagnosis_code", "code_norm", "code_format"))
+  require_columns(dx_long, c("diagnosis_code", "code_norm", "code_format"))
+  key <- key_of(dx_long)
   fmt <- table(dx_long$code_format)
   cli::cli_h3("Diagnosis validation")
-  cli::cli_li("{nrow(dx_long)} records, {dplyr::n_distinct(dx_long$unit_id)} units")
+  cli::cli_li("{nrow(dx_long)} records, {dplyr::n_distinct(dx_long[[key]])} {key}s")
   cli::cli_li("Code formats: {paste(names(fmt), fmt, sep = '=', collapse = ', ')}")
 
   other <- setdiff(names(fmt), expected_format)

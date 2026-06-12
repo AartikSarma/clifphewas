@@ -62,7 +62,8 @@ built by `data-raw/phecode_map.R`).
   PheWAS — keep the normalization, and keep the test in
   `test-map-phecodes.R`.
 - **No individual-level data leaves a site.** `summarise_for_sharing()` emits
-  only per-phecode statistics and counts — never a `unit_id`. Any phecode with
+  only per-phecode statistics and counts — never a `patient_id` /
+  `hospitalization_id`. Any phecode with
   `n_cases < min_cell` OR `n_controls < min_cell` (default 10), and any
   non-converged model, is suppressed (stats + counts set to `NA`). The
   golden test in `test-share-pool.R` asserts no individual-level columns exist;
@@ -75,10 +76,18 @@ built by `data-raw/phecode_map.R`).
   Control exclusion comes from (a) the rollup map (children contribute to
   ancestors) and (b) the rule that `0 < n_codes < min_code_count` -> excluded,
   not control. Don't reintroduce exclusion-range logic for phecodeX.
-- **Predictor abstraction.** A predictor is any tibble keyed by `unit_id`,
-  whether from `predictor_from_clif()` (CLIF schema) or hand-built (custom
-  project variable). `run_phewas()`'s `predictor` arg accepts a bare column
-  name OR a string (for config-driven pipelines) via `resolve_predictor_name()`.
+- **CLIF-standard keys.** Tidy objects are keyed on the real CLIF identifier —
+  `patient_id` (default, `unit = "patient"`) or `hospitalization_id` — never a
+  synthetic `unit_id`. The active key is resolved by `key_of()` (utils.R) via
+  column presence (attribute-loss-proof), with the `"unit"` attribute as a
+  tiebreaker; `unit_key(unit)` maps a unit to its column name. When adding a
+  function that joins/groups on the unit, call `key_of(x)` — do not hard-code a
+  key name.
+- **Predictor abstraction.** A predictor is any tibble keyed by the cohort's
+  CLIF identifier, whether from `predictor_from_clif()` (CLIF schema) or
+  hand-built (custom project variable). `run_phewas()`'s `predictor` arg accepts
+  a bare column name OR a string (for config-driven pipelines) via
+  `resolve_predictor_name()`.
 
 ## Conventions
 

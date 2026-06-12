@@ -42,8 +42,9 @@ files, `final/` for deliverables).
 
 - **CLIF-schema variable** — derive it with `predictor_from_clif()` (the example
   uses peak lactate from the `labs` table).
-- **Custom project variable** — build your own tibble keyed by `unit_id` and
-  attach it with `add_predictor()`.
+- **Custom project variable** — build your own tibble keyed by the cohort's
+  CLIF identifier (`patient_id` or `hospitalization_id`) and attach it with
+  `add_predictor()`.
 
 Both produce the same cohort contract, so the rest of the pipeline is unchanged.
 Set `analysis.predictor_name` in the config to the resulting column name.

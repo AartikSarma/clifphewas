@@ -60,7 +60,7 @@ You can exercise the mapping and phenotype steps on a tiny hand-built
 
 ```{r}
 dx <- tibble::tibble(
-  unit_id        = c("p1", "p1", "p2", "p2", "p3"),
+  patient_id     = c("p1", "p1", "p2", "p2", "p3"),
   diagnosis_code = c("E11.9", "E11.9", "I10", "E11.9", "J44.9"),
   code_norm      = clifphewas:::strip_dot(c("E11.9", "E11.9", "I10", "E11.9", "J44.9")),
   code_format    = "ICD10CM"
@@ -117,10 +117,11 @@ See `vignette("federated-site-pipeline")` for the federated workflow.
 
 ## Custom predictors
 
-The predictor need not come from CLIF. Any tibble keyed by `unit_id` works:
+The predictor need not come from CLIF. Any tibble keyed by the cohort's CLIF
+identifier (`patient_id` or `hospitalization_id`) works:
 
 ```{r eval = FALSE}
-my_exposure <- tibble::tibble(unit_id = c("p1", "p2"), exposed = c(TRUE, FALSE))
+my_exposure <- tibble::tibble(patient_id = c("p1", "p2"), exposed = c(TRUE, FALSE))
 cohort <- add_predictor(cohort, my_exposure)
 run_phewas(pheno, cohort, predictor = exposed, covariates = "age")
 ```

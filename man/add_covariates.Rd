@@ -4,20 +4,22 @@
 \alias{add_covariates}
 \title{Attach additional covariates to a cohort}
 \usage{
-add_covariates(cohort, covariate_tbl, by = "unit_id")
+add_covariates(cohort, covariate_tbl, by = NULL)
 }
 \arguments{
 \item{cohort}{A cohort tibble (see \code{\link[=build_cohort]{build_cohort()}}).}
 
-\item{covariate_tbl}{A tibble with \code{unit_id} and covariate columns.}
+\item{covariate_tbl}{A tibble keyed by the cohort's CLIF identifier with
+covariate columns.}
 
-\item{by}{Join key (default \code{"unit_id"}).}
+\item{by}{Join key. Defaults to the cohort's CLIF identifier
+(\code{patient_id} or \code{hospitalization_id}).}
 }
 \value{
 The cohort with covariates joined on.
 }
 \description{
-Left-joins a covariate tibble (keyed by \code{unit_id}). Covariates already
-produced by \code{\link[=build_cohort]{build_cohort()}} (age, sex, race) need no join — reference them
-by name in \code{\link[=run_phewas]{run_phewas()}}.
+Left-joins a covariate tibble (keyed by the cohort's CLIF identifier).
+Covariates already produced by \code{\link[=build_cohort]{build_cohort()}} (age, sex, race) need no
+join — reference them by name in \code{\link[=run_phewas]{run_phewas()}}.
 }

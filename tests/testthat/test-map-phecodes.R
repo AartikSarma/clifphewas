@@ -1,19 +1,19 @@
 test_that("dotted CLIF codes map via dot-less normalization", {
   dx <- tibble::tibble(
-    unit_id        = c("p1", "p2", "p3"),
+    patient_id     = c("p1", "p2", "p3"),
     diagnosis_code = c("E11.9", "I10", "J44.9"),
     code_norm      = strip_dot(c("E11.9", "I10", "J44.9")),
     code_format    = "ICD10CM"
   )
   assignments <- map_phecodes(dx, rollup = NULL)
   # E11.9 -> a type 2 diabetes phecode
-  dm <- assignments[assignments$unit_id == "p1", ]
+  dm <- assignments[assignments$patient_id == "p1", ]
   expect_true(any(grepl("diabetes", tolower(dm$phecode_string))))
 })
 
 test_that("unmapped codes are counted, not silently dropped", {
   dx <- tibble::tibble(
-    unit_id        = c("p1", "p2"),
+    patient_id     = c("p1", "p2"),
     diagnosis_code = c("E11.9", "ZZ999"),
     code_norm      = c("E119", "ZZ999"),
     code_format    = "ICD10CM"
@@ -26,7 +26,7 @@ test_that("unmapped codes are counted, not silently dropped", {
 
 test_that("rollup makes child codes contribute to ancestor phecodes", {
   dx <- tibble::tibble(
-    unit_id        = "p1",
+    patient_id     = "p1",
     diagnosis_code = "E11.9",
     code_norm      = "E119",
     code_format    = "ICD10CM"

@@ -13,11 +13,14 @@ build_cohort(clif_tables, unit = c("patient", "hospitalization"))
 \item{unit}{Analysis unit: \code{"patient"} (default) or \code{"hospitalization"}.}
 }
 \value{
-A tibble (class \code{phewas_cohort}) keyed by \code{unit_id}, with \code{age},
-\code{sex_category}, \code{race_category}, \code{ethnicity_category}, and \code{deceased}.
+A tibble (class \code{phewas_cohort}) keyed by \code{patient_id} or
+\code{hospitalization_id}, with \code{age}, \code{sex_category}, \code{race_category},
+\code{ethnicity_category}, and \code{deceased}.
 }
 \description{
 Produces one row per analysis unit (patient or hospitalization) with the
 demographic covariates most PheWAS models adjust for: age, sex, race, and
-ethnicity. The \code{unit_id} column is the key every other cohort table joins on.
+ethnicity. The cohort is keyed on the standard CLIF identifier — \code{patient_id}
+or \code{hospitalization_id} — which is the column every other cohort table joins
+on.
 }

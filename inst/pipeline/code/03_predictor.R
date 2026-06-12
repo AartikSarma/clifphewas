@@ -26,10 +26,11 @@ peak_lactate <- predictor_from_clif(
 cohort <- add_predictor(cohort, peak_lactate)
 
 # --- (B) Custom project predictor (template) -------------------------------
-# A custom predictor is just a tibble keyed by unit_id. For example, a
-# study-specific exposure flag derived elsewhere:
+# A custom predictor is just a tibble keyed by the cohort's CLIF identifier
+# (patient_id for unit = "patient"). For example, a study-specific exposure
+# flag derived elsewhere:
 #
-#   my_exposure <- tibble::tibble(unit_id = ..., exposed = ...)
+#   my_exposure <- tibble::tibble(patient_id = ..., exposed = ...)
 #   cohort <- add_predictor(cohort, my_exposure)
 #
 # It plugs in exactly like the CLIF-derived predictor above.

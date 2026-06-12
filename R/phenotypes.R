@@ -19,13 +19,16 @@
 #' @param apply_exclusions If `TRUE` (default), units with `0 < n_codes <
 #'   min_code_count` are marked `"exclude"`; if `FALSE` they fall back to
 #'   controls.
-#' @return A tibble (`pheno_matrix`): `unit_id`, `phecode`, `phecode_string`,
-#'   `category`, `n_codes`, `status` (factor with levels `case`, `exclude`).
+#' @return A tibble (`pheno_matrix`) keyed by the same CLIF identifier as
+#'   `phecode_assignments` (`patient_id` or `hospitalization_id`), plus
+#'   `phecode`, `phecode_string`, `category`, `n_codes`, `status` (factor with
+#'   levels `case`, `exclude`).
 #' @export
 build_phenotypes <- function(phecode_assignments,
                              min_code_count = 2,
                              apply_exclusions = TRUE) {
-  require_columns(phecode_assignments, c("unit_id", "phecode", "n_codes"))
+  require_columns(phecode_assignments, c("phecode", "n_codes"))
+  key_of(phecode_assignments)  # validates a CLIF key is present
   if (min_code_count < 1) {
     cli::cli_abort("{.arg min_code_count} must be >= 1.")
   }
@@ -45,6 +48,7 @@ build_phenotypes <- function(phecode_assignments,
     "Built phenotypes for {dplyr::n_distinct(pheno$phecode)} phecode{?s}: {sum(pheno$status == 'case')} case assignment{?s}, {sum(pheno$status == 'exclude')} exclusion{?s}."
   )
   attr(pheno, "min_code_count") <- min_code_count
+  attr(pheno, "unit") <- attr(phecode_assignments, "unit")
   pheno
 }
 

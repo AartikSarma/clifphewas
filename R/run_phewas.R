@@ -32,8 +32,9 @@ run_phewas <- function(pheno_matrix, cohort, predictor, covariates = NULL,
                        min_cases = 10, min_controls = 10,
                        family = stats::binomial(),
                        sex_table = NULL, sex_col = "sex_category") {
+  key <- key_of(cohort)
   pred_name <- resolve_predictor_name(rlang::enquo(predictor), cohort)
-  require_columns(cohort, c("unit_id", pred_name))
+  require_columns(cohort, c(key, pred_name))
   if (length(covariates)) require_columns(cohort, covariates)
 
   labels <- pheno_matrix |>
@@ -55,7 +56,7 @@ run_phewas <- function(pheno_matrix, cohort, predictor, covariates = NULL,
 
   results <- purrr::map(phecodes, function(ph) {
     cli::cli_progress_update(.envir = prog_env)
-    df <- assemble_one_phecode(pheno_matrix, cohort, ph)
+    df <- assemble_one_phecode(pheno_matrix, cohort, ph, key = key)
 
     if (restrict_sex) {
       sr <- sex_table[sex_table$phecode == ph, , drop = FALSE]

@@ -70,7 +70,8 @@ check_version_available <- function(version) {
 #' @param normalize_dots If `TRUE` (default) join on the dot-less `code_norm`
 #'   column; if `FALSE` join on the raw dotted `diagnosis_code` (use only when
 #'   you supply a dotted `map`).
-#' @return A tibble (`phecode_assignments`): `unit_id`, `phecode`,
+#' @return A tibble (`phecode_assignments`) keyed by the same CLIF identifier as
+#'   `dx_long` (`patient_id` or `hospitalization_id`), plus `phecode`,
 #'   `phecode_string`, `category`, `n_codes`. A summary of unmapped codes is
 #'   attached as the attribute `"unmapped"`.
 #' @export
@@ -79,15 +80,16 @@ map_phecodes <- function(dx_long,
                          rollup = phecode_rollup_default(),
                          info = phecode_info_default(),
                          normalize_dots = TRUE) {
-  require_columns(dx_long, c("unit_id", "diagnosis_code", "code_norm"))
+  require_columns(dx_long, c("diagnosis_code", "code_norm"))
   require_columns(map, c("code_norm", "phecode"))
+  key <- key_of(dx_long)
 
   dx_key <- if (normalize_dots) "code_norm" else "diagnosis_code"
   map_key <- if (normalize_dots) "code_norm" else "code_norm"
   join_by <- stats::setNames(map_key, dx_key)
 
   mapped <- dx_long |>
-    dplyr::select("unit_id", dplyr::all_of(dx_key)) |>
+    dplyr::select(dplyr::all_of(key), dplyr::all_of(dx_key)) |>
     dplyr::inner_join(map |> dplyr::select(dplyr::all_of(map_key), "phecode"),
                       by = join_by, relationship = "many-to-many")
 
@@ -111,7 +113,7 @@ map_phecodes <- function(dx_long,
   }
 
   assignments <- mapped |>
-    dplyr::count(.data$unit_id, .data$phecode, name = "n_codes")
+    dplyr::count(.data[[key]], .data$phecode, name = "n_codes")
 
   if (!is.null(info)) {
     require_columns(info, c("phecode", "description", "category"))
@@ -125,11 +127,12 @@ map_phecodes <- function(dx_long,
   }
 
   assignments <- assignments |>
-    dplyr::select("unit_id", "phecode", "phecode_string", "category", "n_codes")
+    dplyr::select(dplyr::all_of(key), "phecode", "phecode_string", "category", "n_codes")
 
   cli::cli_alert_success(
     "Mapped to {dplyr::n_distinct(assignments$phecode)} phecode{?s}; {unmapped$pct_unmapped}% of unique codes unmapped."
   )
   attr(assignments, "unmapped") <- unmapped
+  attr(assignments, "unit") <- attr(dx_long, "unit")
   assignments
 }

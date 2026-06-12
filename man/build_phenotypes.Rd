@@ -20,8 +20,10 @@ unit to be a case (default \code{2}, the PheWAS rule of two).}
 controls.}
 }
 \value{
-A tibble (\code{pheno_matrix}): \code{unit_id}, \code{phecode}, \code{phecode_string},
-\code{category}, \code{n_codes}, \code{status} (factor with levels \code{case}, \code{exclude}).
+A tibble (\code{pheno_matrix}) keyed by the same CLIF identifier as
+\code{phecode_assignments} (\code{patient_id} or \code{hospitalization_id}), plus
+\code{phecode}, \code{phecode_string}, \code{category}, \code{n_codes}, \code{status} (factor with
+levels \code{case}, \code{exclude}).
 }
 \description{
 Applies the PheWAS "rule of two" to per-unit phecode record counts. A unit is

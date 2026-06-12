@@ -19,9 +19,10 @@ and \code{"hospital_diagnosis"}.}
 \item{unit}{Analysis unit: \code{"patient"} (default) or \code{"hospitalization"}.}
 }
 \value{
-A tibble (\code{dx_long}) with columns \code{unit_id}, \code{diagnosis_code}
-(dotted, as stored in CLIF), \code{code_norm} (dot-less), \code{code_format},
-\code{dttm}, \code{source_type}, \code{primary}, \code{poa}.
+A tibble (\code{dx_long}) keyed by the CLIF identifier for \code{unit}
+(\code{patient_id} or \code{hospitalization_id}), plus \code{diagnosis_code} (dotted, as
+stored in CLIF), \code{code_norm} (dot-less), \code{code_format}, \code{dttm},
+\code{source_type}, \code{primary}, \code{poa}. The \code{unit} is also stored as an attribute.
 }
 \description{
 Unifies the CLIF \code{patient_diagnosis} and \code{hospital_diagnosis} tables onto a

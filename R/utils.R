@@ -42,6 +42,49 @@ canonical_code_format <- function(format) {
   toupper(gsub("[^A-Za-z0-9]", "", format))
 }
 
+#' The CLIF key column for an analysis unit
+#'
+#' Maps an analysis unit to its standard CLIF key column name. PheWAS objects
+#' are keyed on the real CLIF identifier (`patient_id` or `hospitalization_id`),
+#' not a synthetic name.
+#'
+#' @param unit `"patient"` or `"hospitalization"`.
+#' @return `"patient_id"` or `"hospitalization_id"`.
+#' @keywords internal
+unit_key <- function(unit) {
+  switch(unit,
+    patient = "patient_id",
+    hospitalization = "hospitalization_id",
+    cli::cli_abort("Unknown analysis unit {.val {unit}}; use {.val patient} or {.val hospitalization}.")
+  )
+}
+
+#' Detect the CLIF key column present on a PheWAS object
+#'
+#' Returns the standard CLIF key column (`patient_id` or `hospitalization_id`)
+#' that a tidy PheWAS object is keyed on. Inference is by column presence, so it
+#' survives dplyr operations that drop attributes; when both keys are present
+#' the object's `"unit"` attribute disambiguates.
+#'
+#' @param x A tibble produced by the package (dx_long, cohort, pheno_matrix, ...).
+#' @return The key column name as a string.
+#' @keywords internal
+key_of <- function(x) {
+  has_pat <- "patient_id" %in% names(x)
+  has_hosp <- "hospitalization_id" %in% names(x)
+  if (has_pat && has_hosp) {
+    unit <- attr(x, "unit")
+    if (!is.null(unit)) return(unit_key(unit))
+    cli::cli_abort(c(
+      "Both {.field patient_id} and {.field hospitalization_id} are present.",
+      i = "Cannot infer the analysis-unit key without a {.val unit} attribute."
+    ))
+  }
+  if (has_pat) return("patient_id")
+  if (has_hosp) return("hospitalization_id")
+  cli::cli_abort("No {.field patient_id} or {.field hospitalization_id} column found.")
+}
+
 #' Abort if required columns are missing from a data frame
 #' @keywords internal
 require_columns <- function(data, columns, arg = deparse(substitute(data))) {

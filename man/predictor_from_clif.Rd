@@ -34,7 +34,8 @@ any (filtered) record" indicator.}
 \item{name}{Name for the resulting predictor column (default \code{"predictor"}).}
 }
 \value{
-A tibble with \code{unit_id} and one column named \code{name}.
+A tibble keyed by the CLIF identifier for \code{unit} (\code{patient_id} or
+\code{hospitalization_id}) with one column named \code{name}.
 }
 \description{
 Convenience extractor for the common case where the predictor is a CLIF

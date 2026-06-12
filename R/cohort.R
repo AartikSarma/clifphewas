@@ -2,16 +2,20 @@
 #'
 #' Produces one row per analysis unit (patient or hospitalization) with the
 #' demographic covariates most PheWAS models adjust for: age, sex, race, and
-#' ethnicity. The `unit_id` column is the key every other cohort table joins on.
+#' ethnicity. The cohort is keyed on the standard CLIF identifier — `patient_id`
+#' or `hospitalization_id` — which is the column every other cohort table joins
+#' on.
 #'
 #' @param clif_tables A `clif_tables` list including at least `patient` and
 #'   `hospitalization`.
 #' @param unit Analysis unit: `"patient"` (default) or `"hospitalization"`.
-#' @return A tibble (class `phewas_cohort`) keyed by `unit_id`, with `age`,
-#'   `sex_category`, `race_category`, `ethnicity_category`, and `deceased`.
+#' @return A tibble (class `phewas_cohort`) keyed by `patient_id` or
+#'   `hospitalization_id`, with `age`, `sex_category`, `race_category`,
+#'   `ethnicity_category`, and `deceased`.
 #' @export
 build_cohort <- function(clif_tables, unit = c("patient", "hospitalization")) {
   unit <- rlang::arg_match(unit)
+  key <- unit_key(unit)
   if (is.null(clif_tables[["hospitalization"]])) {
     cli::cli_abort("{.fn build_cohort} needs the {.field hospitalization} table.")
   }
@@ -30,7 +34,7 @@ build_cohort <- function(clif_tables, unit = c("patient", "hospitalization")) {
   if (unit == "hospitalization") {
     cohort <- hosp |>
       dplyr::transmute(
-        unit_id = .data$hospitalization_id,
+        hospitalization_id = .data$hospitalization_id,
         patient_id = .data$patient_id,
         age = if ("age_at_admission" %in% names(hosp)) as.numeric(.data$age_at_admission) else NA_real_
       )
@@ -38,7 +42,7 @@ build_cohort <- function(clif_tables, unit = c("patient", "hospitalization")) {
     cohort <- dplyr::select(cohort, -"patient_id")
   } else {
     # Patient-level: age at the patient's first admission.
-    age_tbl <- hosp |>
+    cohort <- hosp |>
       dplyr::group_by(.data$patient_id) |>
       dplyr::summarise(
         age = if ("age_at_admission" %in% names(hosp)) {
@@ -48,14 +52,12 @@ build_cohort <- function(clif_tables, unit = c("patient", "hospitalization")) {
         },
         .groups = "drop"
       )
-    cohort <- age_tbl |> dplyr::transmute(unit_id = .data$patient_id, age = .data$age)
     if (!is.null(patient)) {
-      cohort <- cohort |>
-        dplyr::left_join(patient, by = c("unit_id" = "patient_id"))
+      cohort <- dplyr::left_join(cohort, patient, by = "patient_id")
     }
   }
 
-  cohort <- dplyr::distinct(cohort, .data$unit_id, .keep_all = TRUE)
+  cohort <- dplyr::distinct(cohort, .data[[key]], .keep_all = TRUE)
   cli::cli_alert_success("Built cohort of {nrow(cohort)} {unit}{?s}.")
   structure(cohort, class = c("phewas_cohort", class(cohort)), unit = unit)
 }
@@ -79,7 +81,8 @@ build_cohort <- function(clif_tables, unit = c("patient", "hospitalization")) {
 #'   `lab_category == "lactate"`.
 #' @param unit Analysis unit: `"patient"` or `"hospitalization"`.
 #' @param name Name for the resulting predictor column (default `"predictor"`).
-#' @return A tibble with `unit_id` and one column named `name`.
+#' @return A tibble keyed by the CLIF identifier for `unit` (`patient_id` or
+#'   `hospitalization_id`) with one column named `name`.
 #' @export
 #' @examples
 #' \dontrun{
@@ -95,6 +98,7 @@ predictor_from_clif <- function(clif_tables, table, value,
                                 name = "predictor") {
   summarise <- rlang::arg_match(summarise)
   unit <- rlang::arg_match(unit)
+  key <- unit_key(unit)
   value <- rlang::enquo(value)
   filter <- rlang::enquo(filter)
 
@@ -107,22 +111,19 @@ predictor_from_clif <- function(clif_tables, table, value,
     dat <- dplyr::filter(dat, !!filter)
   }
 
-  # Resolve unit_id key.
+  # Resolve the CLIF key column, mapping hospitalization -> patient if needed.
   if (unit == "hospitalization") {
     require_columns(dat, "hospitalization_id", table)
-    dat <- dplyr::mutate(dat, unit_id = .data$hospitalization_id)
   } else {
     if ("patient_id" %in% names(dat)) {
-      dat <- dplyr::mutate(dat, unit_id = .data$patient_id)
+      # already keyed by patient
     } else if ("hospitalization_id" %in% names(dat)) {
       if (is.null(clif_tables[["hospitalization"]])) {
         cli::cli_abort("Patient-level predictor from {.val {table}} needs the {.field hospitalization} table to map hospitalizations to patients.")
       }
       lookup <- collect_if_arrow(clif_tables[["hospitalization"]]) |>
         dplyr::select("hospitalization_id", "patient_id")
-      dat <- dat |>
-        dplyr::left_join(lookup, by = "hospitalization_id") |>
-        dplyr::mutate(unit_id = .data$patient_id)
+      dat <- dplyr::left_join(dat, lookup, by = "hospitalization_id")
     } else {
       cli::cli_abort("Table {.val {table}} has neither {.field patient_id} nor {.field hospitalization_id}.")
     }
@@ -130,8 +131,8 @@ predictor_from_clif <- function(clif_tables, table, value,
 
   if (summarise == "any") {
     out <- dat |>
-      dplyr::filter(!is.na(.data$unit_id)) |>
-      dplyr::distinct(.data$unit_id) |>
+      dplyr::filter(!is.na(.data[[key]])) |>
+      dplyr::distinct(.data[[key]]) |>
       dplyr::mutate(!!name := TRUE)
   } else {
     fun <- switch(summarise,
@@ -147,65 +148,72 @@ predictor_from_clif <- function(clif_tables, table, value,
       }
     )
     out <- dat |>
-      dplyr::filter(!is.na(.data$unit_id)) |>
-      dplyr::group_by(.data$unit_id) |>
+      dplyr::filter(!is.na(.data[[key]])) |>
+      dplyr::group_by(.data[[key]]) |>
       dplyr::summarise(!!name := fun(!!value), .groups = "drop") |>
       dplyr::mutate(dplyr::across(dplyr::all_of(name), ~ ifelse(is.finite(.x), .x, NA_real_)))
   }
-  out
+  structure(out, unit = unit)
 }
 
 #' Attach a predictor to a cohort
 #'
-#' Left-joins a predictor tibble (keyed by `unit_id`) onto a cohort. The
-#' predictor tibble may come from [predictor_from_clif()] (a CLIF-schema
-#' variable) or be any user-built tibble (a custom project variable); the
-#' contract is identical.
+#' Left-joins a predictor tibble (keyed by the cohort's CLIF identifier,
+#' `patient_id` or `hospitalization_id`) onto a cohort. The predictor tibble may
+#' come from [predictor_from_clif()] (a CLIF-schema variable) or be any
+#' user-built tibble (a custom project variable); the contract is identical.
 #'
 #' @param cohort A cohort tibble (see [build_cohort()]).
-#' @param predictor_tbl A tibble with `unit_id` and one or more predictor
-#'   columns.
-#' @param by Join key (default `"unit_id"`).
+#' @param predictor_tbl A tibble keyed by the cohort's CLIF identifier with one
+#'   or more predictor columns.
+#' @param by Join key. Defaults to the cohort's CLIF identifier
+#'   (`patient_id` or `hospitalization_id`).
 #' @return The cohort with the predictor column(s) joined on; the added column
 #'   names are recorded in the `"predictors"` attribute.
 #' @export
-add_predictor <- function(cohort, predictor_tbl, by = "unit_id") {
+add_predictor <- function(cohort, predictor_tbl, by = NULL) {
+  if (is.null(by)) by <- key_of(cohort)
   require_columns(cohort, by)
   require_columns(predictor_tbl, by)
   added <- setdiff(names(predictor_tbl), by)
   out <- dplyr::left_join(cohort, predictor_tbl, by = by)
   attr(out, "predictors") <- union(attr(cohort, "predictors"), added)
+  attr(out, "unit") <- attr(cohort, "unit")
   class(out) <- class(cohort)
   out
 }
 
 #' Attach additional covariates to a cohort
 #'
-#' Left-joins a covariate tibble (keyed by `unit_id`). Covariates already
-#' produced by [build_cohort()] (age, sex, race) need no join — reference them
-#' by name in [run_phewas()].
+#' Left-joins a covariate tibble (keyed by the cohort's CLIF identifier).
+#' Covariates already produced by [build_cohort()] (age, sex, race) need no
+#' join — reference them by name in [run_phewas()].
 #'
 #' @inheritParams add_predictor
-#' @param covariate_tbl A tibble with `unit_id` and covariate columns.
+#' @param covariate_tbl A tibble keyed by the cohort's CLIF identifier with
+#'   covariate columns.
 #' @return The cohort with covariates joined on.
 #' @export
-add_covariates <- function(cohort, covariate_tbl, by = "unit_id") {
+add_covariates <- function(cohort, covariate_tbl, by = NULL) {
+  if (is.null(by)) by <- key_of(cohort)
   require_columns(cohort, by)
   require_columns(covariate_tbl, by)
   out <- dplyr::left_join(cohort, covariate_tbl, by = by)
+  attr(out, "unit") <- attr(cohort, "unit")
   class(out) <- class(cohort)
   out
 }
 
 # Internal: build the 0/1 outcome for one phecode over the cohort universe,
 # dropping excluded units. Returns the cohort tibble plus an `outcome` column.
-assemble_one_phecode <- function(pheno_matrix, cohort, phecode_id) {
-  ph <- pheno_matrix[pheno_matrix$phecode == phecode_id, c("unit_id", "status")]
-  cases <- ph$unit_id[ph$status == "case"]
-  excluded <- ph$unit_id[ph$status == "exclude"]
+# `key` is the shared CLIF identifier column (patient_id or hospitalization_id).
+assemble_one_phecode <- function(pheno_matrix, cohort, phecode_id, key = key_of(cohort)) {
+  ph <- pheno_matrix[pheno_matrix$phecode == phecode_id, c(key, "status")]
+  cases <- ph[[key]][ph$status == "case"]
+  excluded <- ph[[key]][ph$status == "exclude"]
   cohort |>
-    dplyr::filter(!.data$unit_id %in% excluded) |>
-    dplyr::mutate(outcome = as.integer(.data$unit_id %in% cases))
+    dplyr::filter(!.data[[key]] %in% excluded) |>
+    dplyr::mutate(outcome = as.integer(.data[[key]] %in% cases))
 }
 
 #' Assemble model-ready data for a single phecode
@@ -220,12 +228,14 @@ assemble_one_phecode <- function(pheno_matrix, cohort, phecode_id) {
 #' @param phecode The phecode to assemble (string).
 #' @param predictor Bare name of the predictor column in `cohort`.
 #' @param covariates Character vector of covariate column names in `cohort`.
-#' @return A tibble with `unit_id`, `outcome`, the predictor, and covariates.
+#' @return A tibble with the cohort's CLIF identifier, `outcome`, the predictor,
+#'   and covariates.
 #' @export
 assemble_analysis <- function(pheno_matrix, cohort, phecode, predictor,
                               covariates = NULL) {
+  key <- key_of(cohort)
   pred_name <- resolve_predictor_name(rlang::enquo(predictor), cohort)
-  df <- assemble_one_phecode(pheno_matrix, cohort, phecode)
-  dplyr::select(df, "unit_id", "outcome", dplyr::all_of(pred_name),
+  df <- assemble_one_phecode(pheno_matrix, cohort, phecode, key = key)
+  dplyr::select(df, dplyr::all_of(key), "outcome", dplyr::all_of(pred_name),
                 dplyr::all_of(covariates))
 }

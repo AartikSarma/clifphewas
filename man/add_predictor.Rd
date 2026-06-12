@@ -4,23 +4,24 @@
 \alias{add_predictor}
 \title{Attach a predictor to a cohort}
 \usage{
-add_predictor(cohort, predictor_tbl, by = "unit_id")
+add_predictor(cohort, predictor_tbl, by = NULL)
 }
 \arguments{
 \item{cohort}{A cohort tibble (see \code{\link[=build_cohort]{build_cohort()}}).}
 
-\item{predictor_tbl}{A tibble with \code{unit_id} and one or more predictor
-columns.}
+\item{predictor_tbl}{A tibble keyed by the cohort's CLIF identifier with one
+or more predictor columns.}
 
-\item{by}{Join key (default \code{"unit_id"}).}
+\item{by}{Join key. Defaults to the cohort's CLIF identifier
+(\code{patient_id} or \code{hospitalization_id}).}
 }
 \value{
 The cohort with the predictor column(s) joined on; the added column
 names are recorded in the \code{"predictors"} attribute.
 }
 \description{
-Left-joins a predictor tibble (keyed by \code{unit_id}) onto a cohort. The
-predictor tibble may come from \code{\link[=predictor_from_clif]{predictor_from_clif()}} (a CLIF-schema
-variable) or be any user-built tibble (a custom project variable); the
-contract is identical.
+Left-joins a predictor tibble (keyed by the cohort's CLIF identifier,
+\code{patient_id} or \code{hospitalization_id}) onto a cohort. The predictor tibble may
+come from \code{\link[=predictor_from_clif]{predictor_from_clif()}} (a CLIF-schema variable) or be any
+user-built tibble (a custom project variable); the contract is identical.
 }

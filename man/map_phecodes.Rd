@@ -30,7 +30,8 @@ column; if \code{FALSE} join on the raw dotted \code{diagnosis_code} (use only w
 you supply a dotted \code{map}).}
 }
 \value{
-A tibble (\code{phecode_assignments}): \code{unit_id}, \code{phecode},
+A tibble (\code{phecode_assignments}) keyed by the same CLIF identifier as
+\code{dx_long} (\code{patient_id} or \code{hospitalization_id}), plus \code{phecode},
 \code{phecode_string}, \code{category}, \code{n_codes}. A summary of unmapped codes is
 attached as the attribute \code{"unmapped"}.
 }

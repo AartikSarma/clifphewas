@@ -18,7 +18,8 @@ assemble_analysis(pheno_matrix, cohort, phecode, predictor, covariates = NULL)
 \item{covariates}{Character vector of covariate column names in \code{cohort}.}
 }
 \value{
-A tibble with \code{unit_id}, \code{outcome}, the predictor, and covariates.
+A tibble with the cohort's CLIF identifier, \code{outcome}, the predictor,
+and covariates.
 }
 \description{
 Builds the case/control modeling frame for one phecode: the cohort minus

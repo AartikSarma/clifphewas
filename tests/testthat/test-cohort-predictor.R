@@ -1,8 +1,9 @@
 test_that("build_cohort produces one row per unit with demographics", {
   tables <- fixture_tables()
   cohort <- build_cohort(tables, unit = "patient")
-  expect_true(all(c("unit_id", "age", "sex_category") %in% names(cohort)))
-  expect_equal(anyDuplicated(cohort$unit_id), 0)
+  expect_true(all(c("patient_id", "age", "sex_category") %in% names(cohort)))
+  expect_false("unit_id" %in% names(cohort))
+  expect_equal(anyDuplicated(cohort$patient_id), 0)
 })
 
 test_that("CLIF-derived and custom predictors share the same contract", {
@@ -14,10 +15,10 @@ test_that("CLIF-derived and custom predictors share the same contract", {
     tables, table = "labs", value = lab_value_numeric, summarise = "max",
     filter = lab_category == "lactate", unit = "patient", name = "x"
   )
-  expect_true(all(c("unit_id", "x") %in% names(clif_pred)))
+  expect_true(all(c("patient_id", "x") %in% names(clif_pred)))
 
-  # Custom predictor built by hand, same keying
-  custom_pred <- tibble::tibble(unit_id = cohort$unit_id,
+  # Custom predictor built by hand, same keying (real CLIF identifier)
+  custom_pred <- tibble::tibble(patient_id = cohort$patient_id,
                                 x = stats::runif(nrow(cohort)))
 
   c1 <- add_predictor(cohort, clif_pred)

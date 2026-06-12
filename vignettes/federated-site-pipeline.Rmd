@@ -53,8 +53,9 @@ write_phewas_aggregate(
 ```
 
 This writes `my_site_phewas_aggregate.parquet` and
-`my_site_phewas_metadata.json`. The aggregate contains **no** `unit_id` or any
-individual-level column — only summary statistics and counts.
+`my_site_phewas_metadata.json`. The aggregate contains **no** `patient_id`,
+`hospitalization_id`, or any individual-level column — only summary statistics
+and counts.
 
 ## Pooling at the center
 
